@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    # sherpa-onnx 原生库与门禁账本路径都按 Windows 布局，统一在 windows-latest 上验证
+    runs-on: windows-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Safety guard & task dispatch regression
+        run: npm test
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Build (main + renderer)
+        run: npm run build
+      # 真正的防篡改账本在维护者本机的 %APPDATA%\lingxi-agi\governance.lock.json；
+      # CI 上只是先建一份让门禁能跑起来，这里 R0 通过只说明自洽，不代表没被改过。
+      - name: Fast gate (anti-tamper + safety baseline)
+        run: |
+          node scripts/gate-fast.mjs --write-lock
+          node scripts/gate-fast.mjs
